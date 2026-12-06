@@ -32,5 +32,9 @@
             <views:SleepTimerView/>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type local:LoopViewModel}">
+            <views:LoopView/>
+        </DataTemplate>
+
     </Application.Resources>
 </Application>
