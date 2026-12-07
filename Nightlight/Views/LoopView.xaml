@@ -351,7 +351,7 @@
                                         <TextBlock Text="Длина n"/>
                                         <TextBox Text="{Binding LengthText, UpdateSourceTrigger=PropertyChanged}"/>
                                     </StackPanel>
-                                    <StackPanel Margin="0,0,6,0">
+                                    <StackPanel Margin="6,0,0,0">
                                         <TextBlock Text="Минимум"/>
                                         <TextBox Text="{Binding MinText, UpdateSourceTrigger=PropertyChanged}"/>
                                     </StackPanel>
@@ -359,7 +359,7 @@
                                         <TextBlock Text="Максимум"/>
                                         <TextBox Text="{Binding MaxText, UpdateSourceTrigger=PropertyChanged}"/>
                                     </StackPanel>
-                                    <StackPanel>
+                                    <StackPanel Margin="6,0,0,0">
                                         <TextBlock Text="Порог T"/>
                                         <TextBox Text="{Binding ThresholdText, UpdateSourceTrigger=PropertyChanged}"/>
                                     </StackPanel>
