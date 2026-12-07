@@ -41,7 +41,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- ==================== 1. TEXTBOX (скруглённый, с состоянием ReadOnly и фокусом) ==================== -->
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="#334155"/>
             <Setter Property="Foreground" Value="#F8FAFC"/>
@@ -88,7 +87,6 @@
             </Setter>
         </Style>
 
-        <!-- ==================== 2. COMBOBOX (тёмный выпадающий список) ==================== -->
         <Style TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="#E2E8F0"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -219,8 +217,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <!-- ==================== 3. SCROLLBAR (тонкий тёмный скроллбар) ==================== -->
         <Style x:Key="DarkScrollBarPageButton" TargetType="RepeatButton">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Focusable" Value="False"/>
@@ -315,6 +311,37 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="16"/>
             <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+
+        <Style x:Key="FormulaBox" TargetType="Border">
+            <Setter Property="Background" Value="#0F172A"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="Margin" Value="0,4,0,8"/>
+        </Style>
+
+        <!-- Скруглённый ProgressBar -->
+        <Style TargetType="ProgressBar">
+            <Setter Property="Height" Value="10"/>
+            <Setter Property="Foreground" Value="#818CF8"/>
+            <Setter Property="Background" Value="#334155"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid x:Name="TemplateRoot">
+                            <Border x:Name="PART_Track"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="5"/>
+                            <Border x:Name="PART_Indicator"
+                            HorizontalAlignment="Left"
+                            Background="{TemplateBinding Foreground}"
+                            CornerRadius="5"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
