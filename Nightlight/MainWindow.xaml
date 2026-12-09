@@ -35,6 +35,7 @@
                              Background="Transparent"
                              BorderThickness="0"
                              Margin="10,0">
+                            
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Padding" Value="12,10"/>
@@ -81,6 +82,7 @@
                             Background="Transparent"
                             BorderThickness="0"
                             Margin="10,0">
+                 
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Padding" Value="12,10"/>
