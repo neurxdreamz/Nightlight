@@ -1,8 +1,8 @@
 using CommunityToolkit.Mvvm.Input;
+using Nightlight.ViewModels;
 
 namespace Nightlight;
 
-// Дополнение к существующей MainViewModel: бизнес-логика ЛР-1 и ЛР-2 не меняется.
 public partial class MainViewModel
 {
     private LoopViewModel? _loopViewModel;
@@ -25,11 +25,19 @@ public partial class MainViewModel
     [RelayCommand]
     private void ShowLoops() => SelectedOperation = Loop;
 
+    private BooleanLogicViewModel? _booleanLogic;
+    public bool IsBooleanLogicSelected => SelectedOperation is BooleanLogicViewModel;
+    public bool IsAnalysisSelected => IsLoopSelected || IsBooleanLogicSelected;
+    [RelayCommand]
+    private void ShowBooleanLogic() => SelectedOperation = _booleanLogic ??= new BooleanLogicViewModel();
+
     partial void OnSelectedOperationChanged(object value)
     {
         if (value is not LoopViewModel && _loopViewModel?.IsRunning == true)
             _loopViewModel.StopCommand.Execute(null);
         OnPropertyChanged(nameof(IsLoopSelected));
+        OnPropertyChanged(nameof(IsBooleanLogicSelected));
+        OnPropertyChanged(nameof(IsAnalysisSelected));
         OnPropertyChanged(nameof(SelectedLr1));
         OnPropertyChanged(nameof(SelectedLr2));
     }
