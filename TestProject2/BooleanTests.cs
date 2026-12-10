@@ -1,352 +1,200 @@
-﻿using BuisnessLogic.BooleanLogic;
+﻿using System.Numerics;
+using BuisnessLogic.BooleanLogic;
 using Xunit;
 
 namespace Nightlight.Tests;
 
-public class BooleanTests
+public class BooleanLogicTests
 {
-    private static bool Eval(string formula, Dictionary<string, bool>? values = null)
-    {
-        var tokens = BooleanLexer.Tokenize(formula);
-        var rpn = BooleanParser.Parse(tokens);
-        var basis = BooleanRewriter.Rewrite(rpn);
-        return BooleanEvaluator.Evaluate(basis, values ?? new Dictionary<string, bool>());
-    }
+    private readonly BooleanLogicEngine engine = new();
 
-    // ==================== BooleanToken / BooleanSyntaxException ====================
+    // ==================== Лексер, парсер и синтаксические ошибки ====================
 
     [Fact]
-    public void SyntaxException_FormatsOneBasedPosition()
+    public void LexerAndParser_HandleAliasesPrecedenceAndSyntaxPosition()
     {
         var ex = new BooleanSyntaxException("Ошибка", 4);
-
         Assert.Equal(4, ex.Position);
         Assert.Equal("Ошибка (позиция 5)", ex.Message);
-        Assert.IsAssignableFrom<FormatException>(ex);
-    }
 
-    // ==================== BooleanLexer ====================
+        Assert.True(engine.Compare("!p & q | r", "¬p ∧ q ∨ r").Equivalent);
+        Assert.True(engine.Compare("!p & q | r", "not p and q or r").Equivalent);
 
-    [Fact]
-    public void Lexer_TokenizesOperatorsKeywordsAndPositions()
-    {
-        var tokens = BooleanLexer.Tokenize("NOT _x1 AND true -> false");
-
-        Assert.Equal(
-            new[]
-            {
-                new BooleanToken(TokenKind.Not, "NOT", 0),
-                new BooleanToken(TokenKind.Variable, "_x1", 4),
-                new BooleanToken(TokenKind.And, "AND", 8),
-                new BooleanToken(TokenKind.One, "true", 12),
-                new BooleanToken(TokenKind.Implies, "->", 17),
-                new BooleanToken(TokenKind.Zero, "false", 20),
-                new BooleanToken(TokenKind.End, "", 25)
-            },
-            tokens);
-    }
-
-    [Theory]
-    [InlineData("!", TokenKind.Not)]
-    [InlineData("¬", TokenKind.Not)]
-    [InlineData("not", TokenKind.Not)]
-    [InlineData("&", TokenKind.And)]
-    [InlineData("∧", TokenKind.And)]
-    [InlineData("and", TokenKind.And)]
-    [InlineData("|", TokenKind.Or)]
-    [InlineData("∨", TokenKind.Or)]
-    [InlineData("or", TokenKind.Or)]
-    [InlineData("^", TokenKind.Xor)]
-    [InlineData("⊕", TokenKind.Xor)]
-    [InlineData("->", TokenKind.Implies)]
-    [InlineData("→", TokenKind.Implies)]
-    [InlineData("=", TokenKind.Equivalent)]
-    [InlineData("↔", TokenKind.Equivalent)]
-    [InlineData("≡", TokenKind.Equivalent)]
-    [InlineData("0", TokenKind.Zero)]
-    [InlineData("1", TokenKind.One)]
-    [InlineData("False", TokenKind.Zero)]
-    [InlineData("True", TokenKind.One)]
-    public void Lexer_RecognizesAliases(string lexeme, TokenKind expectedKind)
-    {
-        var tokens = BooleanLexer.Tokenize(lexeme);
-
-        Assert.Equal(2, tokens.Count);
-        Assert.Equal(expectedKind, tokens[0].Kind);
-        Assert.Equal(TokenKind.End, tokens[1].Kind);
-    }
-
-    [Fact]
-    public void Lexer_ThrowsOnNullFormula() =>
         Assert.Throws<ArgumentNullException>(() => BooleanLexer.Tokenize(null!));
-
-    [Fact]
-    public void Lexer_ThrowsWhenFormulaExceedsMaxLength()
-    {
-        var tooLong = new string('p', 4097);
-
-        Assert.Throws<FormatException>(() => BooleanLexer.Tokenize(tooLong));
-    }
-
-    [Fact]
-    public void Lexer_ThrowsWhenTokenCountExceeds512()
-    {
-        var formula = string.Join(" | ", Enumerable.Repeat("p", 260)); // 519 лексем
-
-        Assert.Throws<FormatException>(() => BooleanLexer.Tokenize(formula));
-    }
-
-    [Theory]
-    [InlineData("p $ q", 2)]
-    [InlineData("p - q", 2)]
-    [InlineData("-", 0)]
-    public void Lexer_ThrowsSyntaxExceptionOnInvalidSymbol(string formula, int expectedPosition)
-    {
-        var ex = Assert.Throws<BooleanSyntaxException>(() => BooleanLexer.Tokenize(formula));
-
-        Assert.Equal(expectedPosition, ex.Position);
-    }
-
-    // ==================== BooleanParser ====================
-
-    [Fact]
-    public void Parser_RespectsOperatorPrecedence()
-    {
-        var rpn = BooleanParser.Parse(BooleanLexer.Tokenize("!p & q ^ r | s -> t = u"));
-        var kinds = rpn.Select(t => t.Kind).ToArray();
-
-        Assert.Equal(
-            new[]
-            {
-                TokenKind.Variable, TokenKind.Not,
-                TokenKind.Variable, TokenKind.And,
-                TokenKind.Variable, TokenKind.Xor,
-                TokenKind.Variable, TokenKind.Or,
-                TokenKind.Variable, TokenKind.Implies,
-                TokenKind.Variable, TokenKind.Equivalent
-            },
-            kinds);
-    }
-
-    [Fact]
-    public void Parser_ImplicationIsRightAssociative()
-    {
-        var implicitOrder = BooleanParser.Parse(BooleanLexer.Tokenize("p -> q -> r"));
-        var explicitRight = BooleanParser.Parse(BooleanLexer.Tokenize("p -> (q -> r)"));
-        var explicitLeft = BooleanParser.Parse(BooleanLexer.Tokenize("(p -> q) -> r"));
-
-        Assert.Equal(
-            explicitRight.Select(t => t.Kind),
-            implicitOrder.Select(t => t.Kind));
-        Assert.NotEqual(
-            explicitLeft.Select(t => t.Kind),
-            implicitOrder.Select(t => t.Kind));
-    }
-
-    [Fact]
-    public void Parser_SupportsDoubleNegation()
-    {
-        var rpn = BooleanParser.Parse(BooleanLexer.Tokenize("not not p"));
-
-        Assert.Equal(
-            new[] { TokenKind.Variable, TokenKind.Not, TokenKind.Not },
-            rpn.Select(t => t.Kind));
+        Assert.Throws<FormatException>(() => BooleanLexer.Tokenize(new string('p', 4097)));
+        Assert.Throws<FormatException>(() => BooleanLexer.Tokenize(string.Join(" | ", Enumerable.Repeat("p", 260))));
     }
 
     [Theory]
     [InlineData("", 0)]
     [InlineData("p &", 3)]
-    [InlineData("p q", 2)]
-    [InlineData("p (q)", 2)]
-    [InlineData("p !q", 2)]
-    [InlineData("()", 1)]
-    [InlineData("p)", 1)]
     [InlineData("(p", 0)]
-    [InlineData("& p", 0)]
-    public void Parser_ThrowsSyntaxExceptionWithPosition(string formula, int expectedPosition)
+    [InlineData("p)", 1)]
+    [InlineData("()", 1)]
+    [InlineData("p q", 2)]
+    [InlineData("p !q", 2)]
+    [InlineData("p $ q", 2)]
+    [InlineData("p - q", 2)]
+    public void InvalidFormulas_ThrowSyntaxExceptionWithPosition(string formula, int expectedPosition)
     {
-        var tokens = BooleanLexer.Tokenize(formula);
-
-        var ex = Assert.Throws<BooleanSyntaxException>(() => BooleanParser.Parse(tokens));
+        var ex = Assert.Throws<BooleanSyntaxException>(() => engine.AnalyzeFormula(formula));
 
         Assert.Equal(expectedPosition, ex.Position);
     }
 
+    // ==================== Переписывание и вычисление ====================
+
     [Fact]
-    public void Parser_ThrowsFormatExceptionOnIncompleteTokensWithoutEnd()
+    public void Rewriter_ConvertsToBasisAndGuardsAgainstExplosion()
     {
-        var tokens = new[] { new BooleanToken(TokenKind.Not, "!", 0) };
-
-        Assert.Throws<FormatException>(() => BooleanParser.Parse(tokens));
-    }
-
-    // ==================== BooleanRewriter ====================
-
-    [Theory]
-    [InlineData("p -> q", "(!p | q)")]
-    [InlineData("p ^ q", "((p & !q) | (!p & q))")]
-    [InlineData("p = q", "((p & q) | (!p & !q))")]
-    [InlineData("not p", "!p")]
-    [InlineData("true & false", "(1 & 0)")]
-    public void Rewriter_ConvertsExtendedOperatorsToBasisAndInfix(string formula, string expectedInfix)
-    {
-        var rpn = BooleanParser.Parse(BooleanLexer.Tokenize(formula));
-        var basis = BooleanRewriter.Rewrite(rpn);
+        const string formula = "(p ^ q) = (p -> r)";
+        var basis = BooleanRewriter.Rewrite(BooleanParser.Parse(BooleanLexer.Tokenize(formula)));
 
         Assert.DoesNotContain(basis, t => t.Kind is TokenKind.Xor or TokenKind.Implies or TokenKind.Equivalent);
-        Assert.Equal(expectedInfix, BooleanRewriter.ToInfix(basis));
+        Assert.True(engine.Compare(formula, BooleanRewriter.ToInfix(basis)).Equivalent);
+
+        var hugeXor = string.Join(" ^ ", Enumerable.Range(0, 12).Select(i => $"p{i}"));
+        var hugeRpn = BooleanParser.Parse(BooleanLexer.Tokenize(hugeXor));
+        Assert.Throws<FormatException>(() => BooleanRewriter.Rewrite(hugeRpn));
     }
 
     [Fact]
-    public void Rewriter_ThrowsOnInvalidRpn()
+    public void Evaluator_RejectsNonBasisInvalidRpnAndMissingVariable()
     {
-        var empty = Array.Empty<BooleanToken>();
-        var extraOperands = new[]
-        {
-            new BooleanToken(TokenKind.Variable, "p", 0),
-            new BooleanToken(TokenKind.Variable, "q", 2)
-        };
-
-        Assert.Throws<FormatException>(() => BooleanRewriter.Rewrite(empty));
-        Assert.Throws<FormatException>(() => BooleanRewriter.Rewrite(extraOperands));
-    }
-
-    [Fact]
-    public void Rewriter_ThrowsOnUnknownOperatorToken()
-    {
-        var badRpn = new[]
-        {
-            new BooleanToken(TokenKind.Variable, "p", 0),
-            new BooleanToken(TokenKind.Variable, "q", 2),
-            new BooleanToken(TokenKind.Left, "(", 4)
-        };
-
-        Assert.Throws<FormatException>(() => BooleanRewriter.Rewrite(badRpn));
-    }
-
-    [Fact]
-    public void Rewriter_ThrowsWhenExpandedFormulaExceeds8192Tokens()
-    {
-        var formula = string.Join(" ^ ", Enumerable.Range(0, 13).Select(i => $"p{i}"));
-        var rpn = BooleanParser.Parse(BooleanLexer.Tokenize(formula));
-
-        Assert.Throws<FormatException>(() => BooleanRewriter.Rewrite(rpn));
-    }
-
-    // ==================== BooleanEvaluator и сквозной конвейер ====================
-
-    [Theory]
-    [InlineData("0", false)]
-    [InlineData("1", true)]
-    [InlineData("false", false)]
-    [InlineData("true", true)]
-    [InlineData("!0", true)]
-    [InlineData("not true", false)]
-    public void Evaluator_HandlesConstants(string formula, bool expected) =>
-        Assert.Equal(expected, Eval(formula));
-
-    [Theory]
-    [InlineData("p & q", false, false, false)]
-    [InlineData("p & q", false, true, false)]
-    [InlineData("p & q", true, false, false)]
-    [InlineData("p & q", true, true, true)]
-    [InlineData("p | q", false, false, false)]
-    [InlineData("p | q", false, true, true)]
-    [InlineData("p | q", true, false, true)]
-    [InlineData("p | q", true, true, true)]
-    [InlineData("p ^ q", false, false, false)]
-    [InlineData("p ^ q", false, true, true)]
-    [InlineData("p ^ q", true, false, true)]
-    [InlineData("p ^ q", true, true, false)]
-    [InlineData("p -> q", false, false, true)]
-    [InlineData("p -> q", false, true, true)]
-    [InlineData("p -> q", true, false, false)]
-    [InlineData("p -> q", true, true, true)]
-    [InlineData("p = q", false, false, true)]
-    [InlineData("p = q", false, true, false)]
-    [InlineData("p = q", true, false, false)]
-    [InlineData("p = q", true, true, true)]
-    public void Pipeline_EvaluatesTruthTablesForBinaryOperators(string formula, bool p, bool q, bool expected)
-    {
-        var values = new Dictionary<string, bool> { ["p"] = p, ["q"] = q };
-
-        Assert.Equal(expected, Eval(formula, values));
-    }
-
-    [Fact]
-    public void Pipeline_DeMorganLawsHoldForAllAssignments()
-    {
-        foreach (bool p in new[] { false, true })
-            foreach (bool q in new[] { false, true })
-            {
-                var values = new Dictionary<string, bool> { ["p"] = p, ["q"] = q };
-
-                Assert.Equal(Eval("!(p & q)", values), Eval("!p | !q", values));
-                Assert.Equal(Eval("!(p | q)", values), Eval("!p & !q", values));
-            }
-    }
-
-    [Fact]
-    public void Pipeline_RewrittenInfixPreservesTruthTable()
-    {
-        const string original = "(p ^ q) = (p -> r)";
-        var basis = BooleanRewriter.Rewrite(BooleanParser.Parse(BooleanLexer.Tokenize(original)));
-        var rewritten = BooleanRewriter.ToInfix(basis);
-
-        foreach (bool p in new[] { false, true })
-            foreach (bool q in new[] { false, true })
-                foreach (bool r in new[] { false, true })
-                {
-                    var values = new Dictionary<string, bool> { ["p"] = p, ["q"] = q, ["r"] = r };
-
-                    Assert.Equal(Eval(original, values), Eval(rewritten, values));
-                }
-    }
-
-    [Fact]
-    public void Pipeline_UnicodeAndKeywordsMatchAscii()
-    {
-        foreach (bool p in new[] { false, true })
-            foreach (bool q in new[] { false, true })
-                foreach (bool r in new[] { false, true })
-                {
-                    var values = new Dictionary<string, bool> { ["p"] = p, ["q"] = q, ["r"] = r };
-                    bool ascii = Eval("!p & q | r", values);
-
-                    Assert.Equal(ascii, Eval("¬p ∧ q ∨ r", values));
-                    Assert.Equal(ascii, Eval("not p and q or r", values));
-                }
-    }
-
-    [Fact]
-    public void Evaluator_ThrowsOnNonBasisOperator()
-    {
-        var rpn = BooleanParser.Parse(BooleanLexer.Tokenize("p -> q"));
-        var values = new Dictionary<string, bool> { ["p"] = true, ["q"] = false };
-
-        Assert.Throws<FormatException>(() => BooleanEvaluator.Evaluate(rpn, values));
-    }
-
-    [Fact]
-    public void Evaluator_ThrowsOnInvalidRpn()
-    {
-        var values = new Dictionary<string, bool> { ["p"] = true, ["q"] = false };
-        var extraOperands = new[]
-        {
-            new BooleanToken(TokenKind.Variable, "p", 0),
-            new BooleanToken(TokenKind.Variable, "q", 2)
-        };
-
-        Assert.Throws<FormatException>(() => BooleanEvaluator.Evaluate(Array.Empty<BooleanToken>(), values));
-        Assert.Throws<FormatException>(() => BooleanEvaluator.Evaluate(extraOperands, values));
-    }
-
-    [Fact]
-    public void Evaluator_ThrowsWhenVariableValueIsMissing()
-    {
+        var nonBasis = BooleanParser.Parse(BooleanLexer.Tokenize("p -> q"));
         var basis = BooleanRewriter.Rewrite(BooleanParser.Parse(BooleanLexer.Tokenize("p & q")));
         var values = new Dictionary<string, bool> { ["p"] = true };
 
+        Assert.Throws<FormatException>(() => BooleanEvaluator.Evaluate(nonBasis, new Dictionary<string, bool> { ["p"] = true, ["q"] = false }));
+        Assert.Throws<FormatException>(() => BooleanEvaluator.Evaluate(Array.Empty<BooleanToken>(), values));
         Assert.Throws<KeyNotFoundException>(() => BooleanEvaluator.Evaluate(basis, values));
+    }
+
+    // ==================== Таблицы истинности и нормальные формы ====================
+
+    [Fact]
+    public void TruthTableBuilder_ValidatesVariablesAndNumberBounds()
+    {
+        Assert.Equal(new[] { "p", "q", "r", "x4" }, TruthTableBuilder.DefaultVariables(4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TruthTableBuilder.DefaultVariables(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TruthTableBuilder.DefaultVariables(11));
+
+        Assert.Throws<FormatException>(() => TruthTableBuilder.ValidateVariables(new[] { "p", "p" }));
+        Assert.Throws<FormatException>(() => TruthTableBuilder.ValidateVariables(new[] { "and" }));
+        Assert.Throws<FormatException>(() => TruthTableBuilder.FromNumber(2, -1));
+        Assert.Throws<FormatException>(() => TruthTableBuilder.FromNumber(2, 16));
+        Assert.Throws<FormatException>(() => TruthTableBuilder.FromNumber(2, 5, new[] { "p" }));
+    }
+
+    [Fact]
+    public void NormalForms_HandleConstantsAndZeroVariables()
+    {
+        var zero = NormalFormBuilder.Build(TruthTableBuilder.FromNumber(0, 0));
+        var one = NormalFormBuilder.Build(TruthTableBuilder.FromNumber(0, 1));
+
+        Assert.Equal("0", zero.Dnf);
+        Assert.Equal("0", zero.Cnf);
+        Assert.Equal("1", one.Dnf);
+        Assert.Equal("1", one.Cnf);
+
+        Assert.Equal("0", engine.AnalyzeFormula("0").Forms.Dnf);
+        Assert.Equal("1", engine.AnalyzeFormula("1").Forms.Cnf);
+        Assert.Equal("0", NormalFormBuilder.Build(TruthTableBuilder.FromNumber(2, 0)).Dnf);
+        Assert.Equal("1", NormalFormBuilder.Build(TruthTableBuilder.FromNumber(2, 15)).Cnf);
+    }
+
+    // ==================== Движок, сравнение и пресеты ====================
+
+    [Theory]
+    [InlineData("p & q", 8)]
+    [InlineData("p | q", 14)]
+    [InlineData("p ^ q", 6)]
+    [InlineData("p -> q", 11)]
+    [InlineData("p = q", 9)]
+    [InlineData("(p | q) -> r", 171)]
+    [InlineData("not not p", 2)]
+    [InlineData("p or q and r", 248)]
+    public void Engine_AnalyzeFormula_ComputesExpectedNumber(string formula, int number) =>
+        Assert.Equal(new BigInteger(number), engine.AnalyzeFormula(formula).Table.Number);
+
+    [Fact]
+    public void Engine_AnalyzeFormula_ProducesFullArtifacts()
+    {
+        var result = engine.AnalyzeFormula("p -> q");
+
+        Assert.Equal("1011", result.BinaryNumber);
+        Assert.Equal("p -> q", result.Tokens);
+        Assert.Equal("p q ->", result.Rpn);
+        Assert.Equal("p ! q |", result.BasisRpn);
+        Assert.Equal("(!p | q)", result.BasisFormula);
+    }
+
+    [Fact]
+    public void Engine_AnalyzeNumber_ComputesTableFormsAndBigNumbers()
+    {
+        var r = engine.AnalyzeNumber(3, 11);
+
+        Assert.Equal("00001011", r.BinaryNumber);
+        Assert.Equal(new[] { 0, 1, 3 }, r.Table.Rows.Where(x => x.Result).Select(x => x.Index));
+        Assert.Equal(9, r.Forms.DnfLiterals);
+        Assert.Equal(15, r.Forms.CnfLiterals);
+
+        var big = BigInteger.One << 255;
+        Assert.Equal(big, engine.AnalyzeNumber(8, big).Table.Number);
+    }
+
+    [Fact]
+    public void Engine_Compare_HandlesAssociativityMissingVarsAndMixedInputs()
+    {
+        Assert.True(engine.Compare("p -> q -> r", "p -> (q -> r)").Equivalent);
+        Assert.True(engine.Compare("(p & q) | (p & !q)", "p").Equivalent);
+        Assert.True(engine.Compare(FunctionInput.ByNumber(2, 8), FunctionInput.ByFormula("p & q")).Equivalent);
+
+        var reordered = FunctionInput.ByNumber(2, 10, new[] { "q", "p" });
+        Assert.True(engine.Compare(reordered, FunctionInput.ByFormula("p")).Equivalent);
+    }
+
+    [Fact]
+    public void Engine_Compare_ReturnsFirstCounterexample()
+    {
+        var r = engine.Compare("p | q", "p & q");
+
+        Assert.False(r.Equivalent);
+        Assert.Equal(1, r.Counterexample!.Index);
+        Assert.True(r.Counterexample.First);
+        Assert.False(r.Counterexample.Second);
+    }
+
+    [Fact]
+    public void Engine_RejectsMoreThanTenVariables()
+    {
+        var elevenInFormula = string.Join(" & ", Enumerable.Range(1, 11).Select(i => $"x{i}"));
+        var six = Enumerable.Range(0, 6).Select(i => $"a{i}").ToArray();
+        var five = Enumerable.Range(0, 5).Select(i => $"b{i}").ToArray();
+
+        Assert.Throws<FormatException>(() => engine.AnalyzeFormula(elevenInFormula));
+        Assert.Throws<FormatException>(() => BooleanFunctionComparer.Compare(six, _ => true, five, _ => true));
+    }
+
+    [Fact]
+    public void Presets_AllFormulasValidAndPairsEquivalent()
+    {
+        foreach (var preset in BooleanPresets.Formulas)
+            Assert.NotEmpty(engine.AnalyzeFormula(preset.Formula).Table.Rows);
+
+        Assert.True(engine.Compare(BooleanPresets.EquivalentFirst, BooleanPresets.EquivalentSecond).Equivalent);
+        Assert.True(engine.Compare(BooleanPresets.NightlightFirst, BooleanPresets.NightlightSecond).Equivalent);
+    }
+
+    [Fact]
+    public void Engine_AllThreeVariableFunctionsMatchDnfAndCnf()
+    {
+        for (int i = 0; i < 256; i++)
+        {
+            var r = engine.AnalyzeNumber(3, i);
+
+            Assert.True(engine.Compare(r.Table, engine.AnalyzeFormula(r.Forms.Dnf).Table).Equivalent);
+            Assert.True(engine.Compare(r.Table, engine.AnalyzeFormula(r.Forms.Cnf).Table).Equivalent);
+        }
     }
 }

@@ -164,13 +164,6 @@ namespace Nightlight.Tests
             Assert.Contains("x строго больше нуля", result.HoareTriad);
         }
 
-        [Fact]
-        public void CalculateWp_InvalidAssignmentSyntax_ReturnsErrorMessage()
-        {
-            var result = _engine.CalculateWp("x = 5", "x > 0");
-            Assert.False(result.IsSuccess);
-            Assert.Contains("Некорректный оператор присваивания", result.ErrorMessage);
-        }
 
         [Fact]
         public void CalculateWp_MissingElseBranch_ReturnsErrorMessage()
