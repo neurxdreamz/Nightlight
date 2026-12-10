@@ -28,7 +28,7 @@
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <!-- Исходное меню, дополненное ЛР-3 -->
+        <!-- Исходное меню, дополненное ЛР-3 и ЛР-4 -->
         <Border Grid.Column="0" Background="#1E293B">
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -64,6 +64,27 @@
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
+                        <TextBlock Text="ЛР-4: Логические функции" Foreground="#94A3B8" FontSize="12" FontWeight="SemiBold" Margin="20,10,20,5"/>
+                        <Button Content="Логические функции" Command="{Binding ShowBooleanLogicCommand}"
+                                Margin="10,3" Padding="12,10" BorderThickness="0" FontSize="14"
+                                Foreground="White" HorizontalContentAlignment="Left">
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#334155"/></Trigger>
+                                        <DataTrigger Binding="{Binding IsBooleanLogicSelected}" Value="True"><Setter Property="Background" Value="#4F46E5"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
                     </StackPanel>
                 </ScrollViewer>
                 <Button Grid.Row="1" Content="Справка (?)" HorizontalAlignment="Left" Margin="20,10,20,20" Width="120" Height="35"
@@ -73,12 +94,12 @@
         </Border>
         <Grid Grid.Column="1">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <!-- Лампа сохранена; скрывается только при выборе ЛР-3 -->
+            <!-- Лампа сохранена; скрывается на вкладках анализа ЛР-3 и ЛР-4 -->
             <Grid Grid.Row="0" Background="#0B1220" Height="220">
                 <Grid.Style>
                     <Style TargetType="Grid">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsLoopSelected}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            <DataTrigger Binding="{Binding IsAnalysisSelected}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Grid.Style>
@@ -113,7 +134,7 @@
                         <Setter Property="Background" Value="#1E293B"/><Setter Property="CornerRadius" Value="12"/>
                         <Setter Property="Margin" Value="20"/><Setter Property="Padding" Value="25"/>
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsLoopSelected}" Value="True">
+                            <DataTrigger Binding="{Binding IsAnalysisSelected}" Value="True">
                                 <Setter Property="Background" Value="#0F172A"/><Setter Property="CornerRadius" Value="0"/>
                                 <Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="0"/>
                             </DataTrigger>
@@ -124,7 +145,7 @@
                     <ContentControl.Style>
                         <Style TargetType="ContentControl">
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsLoopSelected}" Value="True">
+                                <DataTrigger Binding="{Binding IsAnalysisSelected}" Value="True">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="VerticalContentAlignment" Value="Stretch"/>
                                 </DataTrigger>
                             </Style.Triggers>
